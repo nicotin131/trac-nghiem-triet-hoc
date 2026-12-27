@@ -547,6 +547,23 @@
             </select>
           </div>
           <div class="opt-row">
+            <label for="opt-limit">Số câu làm</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select id="opt-limit">
+                <option value="0">Tất cả trong bộ đề</option>
+                <option value="10">10 câu</option>
+                <option value="20">20 câu</option>
+                <option value="30">30 câu</option>
+                <option value="40">40 câu</option>
+                <option value="50">50 câu</option>
+                <option value="60">60 câu</option>
+                <option value="100">100 câu</option>
+                <option value="custom">Tùy chỉnh...</option>
+              </select>
+              <input type="number" id="opt-limit-custom" class="hidden" min="1" max="370" value="25" style="width:76px; padding:6px 8px; border-radius:6px; border:1px solid var(--border); font-size:14px; background:#fff; color:var(--text);" />
+            </div>
+          </div>
+          <div class="opt-row">
             <label for="opt-time">Giới hạn thời gian</label>
             <select id="opt-time">
               <option value="0">Không giới hạn (Đếm xuôi)</option>
@@ -842,10 +859,21 @@
   document.getElementById('bank-filter-ch').addEventListener('change', renderBank);
   document.getElementById('bank-show-ans').addEventListener('change', renderBank);
 
+  document.getElementById('opt-limit').addEventListener('change', (e) => {
+    const customInput = document.getElementById('opt-limit-custom');
+    customInput.classList.toggle('hidden', e.target.value !== 'custom');
+    if (e.target.value === 'custom') customInput.focus();
+  });
+
   // --- Start Quiz ---
   function startQuiz(customQuestions, customTitle) {
     const mode = document.getElementById('opt-mode').value;
     const view = document.getElementById('opt-view').value;
+    const limitVal = document.getElementById('opt-limit').value;
+    const rawLimit = limitVal === 'custom'
+      ? parseInt(document.getElementById('opt-limit-custom').value, 10)
+      : parseInt(limitVal, 10);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 0;
     const durationMin = parseInt(document.getElementById('opt-time').value, 10) || 0;
     const shuffleQ = document.getElementById('opt-shuffle-q').checked;
     const shuffleOpt = document.getElementById('opt-shuffle-opt').checked;
@@ -853,6 +881,7 @@
 
     let title = customTitle;
     let pool = customQuestions;
+    const isCustomPool = !!pool;
 
     if (!pool) {
       if (selectedDeck === 'ch1') {
@@ -868,11 +897,11 @@
         pool = ALL_QUESTIONS.slice();
         title = 'Tổng hợp Triết học Mác - Lênin (370 câu)';
       } else if (selectedDeck === 'rand40') {
-        pool = shuffleArr(ALL_QUESTIONS).slice(0, 40);
-        title = 'Đề thi thử ngẫu nhiên 40 câu';
+        pool = shuffleArr(ALL_QUESTIONS).slice(0, limit || 40);
+        title = `Đề thi thử ngẫu nhiên ${pool.length} câu`;
       } else if (selectedDeck === 'rand60') {
-        pool = shuffleArr(ALL_QUESTIONS).slice(0, 60);
-        title = 'Đề thi thử ngẫu nhiên 60 câu';
+        pool = shuffleArr(ALL_QUESTIONS).slice(0, limit || 60);
+        title = `Đề thi thử ngẫu nhiên ${pool.length} câu`;
       } else if (selectedDeck === 'wrong') {
         pool = ALL_QUESTIONS.filter(q => savedState.wrongIds.includes(q.id));
         title = `Ôn lại các câu làm sai (${pool.length} câu)`;
@@ -880,6 +909,10 @@
     }
 
     if (shuffleQ) pool = shuffleArr(pool);
+    if (!isCustomPool && limit > 0 && selectedDeck !== 'rand40' && selectedDeck !== 'rand60' && limit < pool.length) {
+      pool = pool.slice(0, limit);
+      title = title.replace(/\(\d+ câu\)$/, `(${pool.length} câu)`);
+    }
 
     const prepared = pool.map((q, idx) => {
       const effAns = getEffectiveAnswer(q, ansMode);
